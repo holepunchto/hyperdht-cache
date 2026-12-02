@@ -1,0 +1,44 @@
+{
+  "name": "hyperdht-cache",
+  "version": "0.0.0",
+  "description": "A persisted cache for closest peers",
+  "homepage": "https://github.com/holepunchto/hyperdht-cache#readme",
+  "bugs": {
+    "url": "https://github.com/holepunchto/hyperdht-cache/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/holepunchto/hyperdht-cache.git"
+  },
+  "license": "Apache-2.0",
+  "author": "Holepunch",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./build": "./build.js",
+    "./package": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "build.js",
+    "spec/**"
+  ],
+  "scripts": {
+    "build": "node schema.js",
+    "test": "brittle-bare test/all.js",
+    "test:node": "brittle-node test/all.js"
+  },
+  "dependencies": {
+    "b4a": "^1.9.0",
+    "hyperdb": "^7.0.0",
+    "safety-catch": "^1.0.3",
+    "xache": "^1.3.0"
+  },
+  "devDependencies": {
+    "brittle": "^4.6.1",
+    "hyperschema": "^1.26.2",
+    "prettier": "^3.10.1",
+    "prettier-config-holepunch": "^2.0.0",
+    "test-tmp": "^1.4.0"
+  }
+}

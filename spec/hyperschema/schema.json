@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "schema": [
+    {
+      "name": "closest-peers",
+      "namespace": "hyperdht-cache",
+      "compact": false,
+      "flagsPosition": -1,
+      "fields": [
+        {
+          "name": "target",
+          "required": true,
+          "type": "fixed32",
+          "version": 1
+        },
+        {
+          "name": "timestamp",
+          "required": true,
+          "type": "uint",
+          "version": 1
+        },
+        {
+          "name": "peers",
+          "required": true,
+          "array": true,
+          "type": "ipv4Address",
+          "version": 1
+        }
+      ]
+    }
+  ]
+}

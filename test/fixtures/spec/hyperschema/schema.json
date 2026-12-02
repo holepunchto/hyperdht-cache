@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "schema": [
+    {
+      "name": "thing",
+      "namespace": "app",
+      "compact": false,
+      "flagsPosition": -1,
+      "fields": [
+        {
+          "name": "name",
+          "required": true,
+          "type": "string",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "name": "dht-peers",
+      "namespace": "app",
+      "compact": false,
+      "flagsPosition": -1,
+      "fields": [
+        {
+          "name": "target",
+          "required": true,
+          "type": "fixed32",
+          "version": 1
+        },
+        {
+          "name": "timestamp",
+          "required": true,
+          "type": "uint",
+          "version": 1
+        },
+        {
+          "name": "peers",
+          "required": true,
+          "array": true,
+          "type": "ipv4Address",
+          "version": 1
+        }
+      ]
+    }
+  ]
+}
