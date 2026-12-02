@@ -129,7 +129,6 @@ module.exports = class HyperDHTCache {
     const batch = this._dirty
 
     this._dirty = new Map()
-    this._writing = batch
 
     const writes = []
 
@@ -139,20 +138,22 @@ module.exports = class HyperDHTCache {
       writes.push([id, entry])
     }
 
+    if (writes.length === 0) return
+
+    this._writing = batch
+
     try {
-      if (writes.length > 0) {
-        const tx = await this.db.exclusiveTransaction()
+      const tx = await this.db.exclusiveTransaction()
 
-        try {
-          for (const [, entry] of writes) await tx.insert(this.collection, entry)
-          await tx.flush()
-        } catch (err) {
-          await tx.close()
-          throw err
-        }
-
-        for (const [id, entry] of writes) this._cache.set(id, entry)
+      try {
+        for (const [, entry] of writes) await tx.insert(this.collection, entry)
+        await tx.flush()
+      } catch (err) {
+        await tx.close()
+        throw err
       }
+
+      for (const [id, entry] of writes) this._cache.set(id, entry)
     } catch (err) {
       // put the batch back so the next flush retries it, unless a newer write came in
       for (const [id, entry] of batch) {
