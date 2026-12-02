@@ -64,7 +64,7 @@ module.exports = class HyperDHTCache {
   }
 
   // dht-rpc awaits this before finishing a query, so it never waits for the db
-  async setClosestPeers(target, peers) {
+  setClosestPeers(target, peers) {
     const entry = {
       target,
       timestamp: Date.now(),
@@ -76,6 +76,8 @@ module.exports = class HyperDHTCache {
     if (this._dirty.size >= this.flushThreshold && this._flushing === null) {
       this._flushBackground()
     }
+
+    return Promise.resolve()
   }
 
   async flush() {
