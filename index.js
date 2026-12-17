@@ -1,6 +1,7 @@
 const Xache = require('xache')
 const b4a = require('b4a')
 const safetyCatch = require('safety-catch')
+const RefCounter = require('refcounter')
 const definition = require('./spec/hyperdb')
 
 const COLLECTION = '@hyperdht-cache/closest-peers'
@@ -34,6 +35,9 @@ module.exports = class HyperDHTCache {
     this._writing = null // the dirty set currently being flushed, still readable
     this._cache = new Xache({ maxSize }) // mirrors what is persisted in the db
     this._flushing = null
+    this._reads = new RefCounter() // db reads in flight, suspend waits for these
+
+    this.suspended = false
   }
 
   get dirty() {
@@ -46,7 +50,9 @@ module.exports = class HyperDHTCache {
     let entry = this._peek(id)
 
     if (entry === null) {
-      const stored = await this.db.get(this.collection, { target })
+      if (this.suspended) return null
+
+      const stored = await this._get(target)
 
       // something might have been set or flushed while we read, that is always newer
       entry = this._peek(id)
@@ -72,12 +78,19 @@ module.exports = class HyperDHTCache {
     }
 
     this._dirty.set(b4a.toString(target, 'hex'), entry)
-
-    if (this._dirty.size >= this.flushThreshold && this._flushing === null) {
-      this._flushBackground()
-    }
+    this._maybeFlushBackground()
 
     return Promise.resolve()
+  }
+
+  async suspend() {
+    this.suspended = true
+    await this._reads.idle()
+  }
+
+  resume() {
+    this.suspended = false
+    this._maybeFlushBackground()
   }
 
   async flush() {
@@ -99,6 +112,11 @@ module.exports = class HyperDHTCache {
     }
   }
 
+  _maybeFlushBackground() {
+    if (this.suspended || this._flushing !== null) return
+    if (this._dirty.size >= this.flushThreshold) this._flushBackground()
+  }
+
   async _flushBackground() {
     try {
       await this.flush()
@@ -110,6 +128,15 @@ module.exports = class HyperDHTCache {
   async close() {
     await this.flush()
     this._cache.destroy()
+  }
+
+  async _get(target) {
+    this._reads.inc()
+    try {
+      return await this.db.get(this.collection, { target })
+    } finally {
+      this._reads.dec()
+    }
   }
 
   _peek(id) {
