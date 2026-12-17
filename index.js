@@ -52,14 +52,7 @@ module.exports = class HyperDHTCache {
     if (entry === null) {
       if (this.suspended) return null
 
-      let stored = null
-
-      this._reads.inc()
-      try {
-        stored = await this.db.get(this.collection, { target })
-      } finally {
-        this._reads.dec()
-      }
+      const stored = await this._get(target)
 
       // something might have been set or flushed while we read, that is always newer
       entry = this._peek(id)
@@ -135,6 +128,15 @@ module.exports = class HyperDHTCache {
   async close() {
     await this.flush()
     this._cache.destroy()
+  }
+
+  async _get(target) {
+    this._reads.inc()
+    try {
+      return await this.db.get(this.collection, { target })
+    } finally {
+      this._reads.dec()
+    }
   }
 
   _peek(id) {
