@@ -1,6 +1,6 @@
 {
   "name": "hyperdht-cache",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "A persisted cache for closest peers",
   "homepage": "https://github.com/holepunchto/hyperdht-cache#readme",
   "bugs": {
