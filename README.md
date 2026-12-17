@@ -53,6 +53,18 @@ Adds `{ target, timestamp: Date.now(), peers }` to the dirty set.
 
 Writes the dirty set to the db. An entry is skipped if the read cache has the persisted entry for the same target, with the same peers, and a timestamp less than `timestampSlack` older.
 
+#### `await cache.suspend()`
+
+Stops touching the db, for when the db is about to be suspended. Reads are served from memory only, returning `null` for anything else, and writes stay in the dirty set without flushing in the background. Resolves once the reads already sent to the db are done. A running flush is not waited for, so call `flush()` first to persist the dirty set.
+
+#### `cache.resume()`
+
+Uses the db again, and flushes in the background if the dirty set is over `flushThreshold`.
+
+#### `cache.suspended`
+
+Whether the cache is suspended.
+
 #### `await cache.close()`
 
 Flushes and frees the read cache. The db is yours to close.

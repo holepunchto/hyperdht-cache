@@ -34,6 +34,9 @@ module.exports = class HyperDHTCache {
     this._writing = null // the dirty set currently being flushed, still readable
     this._cache = new Xache({ maxSize }) // mirrors what is persisted in the db
     this._flushing = null
+    this._reads = new Set()
+
+    this.suspended = false
   }
 
   get dirty() {
@@ -46,7 +49,17 @@ module.exports = class HyperDHTCache {
     let entry = this._peek(id)
 
     if (entry === null) {
-      const stored = await this.db.get(this.collection, { target })
+      if (this.suspended) return null
+
+      const reading = this.db.get(this.collection, { target })
+      this._reads.add(reading)
+
+      let stored = null
+      try {
+        stored = await reading
+      } finally {
+        this._reads.delete(reading)
+      }
 
       // something might have been set or flushed while we read, that is always newer
       entry = this._peek(id)
@@ -72,12 +85,19 @@ module.exports = class HyperDHTCache {
     }
 
     this._dirty.set(b4a.toString(target, 'hex'), entry)
-
-    if (this._dirty.size >= this.flushThreshold && this._flushing === null) {
-      this._flushBackground()
-    }
+    this._maybeFlushBackground()
 
     return Promise.resolve()
+  }
+
+  async suspend() {
+    this.suspended = true
+    await Promise.allSettled(this._reads)
+  }
+
+  resume() {
+    this.suspended = false
+    this._maybeFlushBackground()
   }
 
   async flush() {
@@ -97,6 +117,11 @@ module.exports = class HyperDHTCache {
     } finally {
       this._flushing = null
     }
+  }
+
+  _maybeFlushBackground() {
+    if (this.suspended || this._flushing !== null) return
+    if (this._dirty.size >= this.flushThreshold) this._flushBackground()
   }
 
   async _flushBackground() {

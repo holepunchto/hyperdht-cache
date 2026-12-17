@@ -192,6 +192,49 @@ test('custom collection in an app namespace', async function (t) {
   t.alike(await db.get('@app/thing', { name: 'other app data' }), { name: 'other app data' })
 })
 
+test('suspend serves reads from memory and holds writes', async function (t) {
+  const { cache, db } = await create(t, { flushThreshold: 2 })
+
+  await cache.setClosestPeers(target(1), peers(3))
+  await cache.flush()
+
+  await cache.suspend()
+  t.ok(cache.suspended)
+  await db.db.suspend()
+
+  t.alike(strip(await cache.getClosestPeers(target(1))), peers(3), 'served from memory')
+  t.is(await cache.getClosestPeers(target(2)), null, 'not read from the suspended db')
+
+  await cache.setClosestPeers(target(3), peers(2))
+  await cache.setClosestPeers(target(4), peers(2))
+  t.is(cache.dirty, 2, 'not flushed to the suspended db')
+
+  await db.db.resume()
+  cache.resume()
+  t.absent(cache.suspended)
+
+  await cache.flush()
+  t.is(cache.dirty, 0)
+  t.is(await count(db), 3)
+})
+
+test('suspend waits for the reads already sent to the db', async function (t) {
+  const { cache, db } = await create(t)
+
+  await cache.setClosestPeers(target(1), peers(3))
+  await cache.flush()
+  cache._cache.clear()
+
+  const reading = cache.getClosestPeers(target(1))
+
+  await cache.suspend()
+  await db.db.suspend()
+
+  t.alike(strip(await reading), peers(3), 'the read finished before the db suspended')
+
+  await db.db.resume()
+})
+
 async function create(t, opts = {}) {
   const dir = opts.dir || (await tmp(t))
   const db = HyperDB.rocks(dir, HyperDHTCache.definition)
