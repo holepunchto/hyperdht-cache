@@ -1,6 +1,7 @@
 const Xache = require('xache')
 const b4a = require('b4a')
 const safetyCatch = require('safety-catch')
+const RefCounter = require('refcounter')
 const definition = require('./spec/hyperdb')
 
 const COLLECTION = '@hyperdht-cache/closest-peers'
@@ -34,7 +35,7 @@ module.exports = class HyperDHTCache {
     this._writing = null // the dirty set currently being flushed, still readable
     this._cache = new Xache({ maxSize }) // mirrors what is persisted in the db
     this._flushing = null
-    this._reads = new Set()
+    this._reads = new RefCounter() // db reads in flight, suspend waits for these
 
     this.suspended = false
   }
@@ -51,14 +52,13 @@ module.exports = class HyperDHTCache {
     if (entry === null) {
       if (this.suspended) return null
 
-      const reading = this.db.get(this.collection, { target })
-      this._reads.add(reading)
-
       let stored = null
+
+      this._reads.inc()
       try {
-        stored = await reading
+        stored = await this.db.get(this.collection, { target })
       } finally {
-        this._reads.delete(reading)
+        this._reads.dec()
       }
 
       // something might have been set or flushed while we read, that is always newer
@@ -92,7 +92,7 @@ module.exports = class HyperDHTCache {
 
   async suspend() {
     this.suspended = true
-    await Promise.allSettled(this._reads)
+    await this._reads.idle()
   }
 
   resume() {
